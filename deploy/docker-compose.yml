@@ -1,0 +1,21 @@
+# Sobe o sistema na VPS. Uso (na pasta /opt/biblioteca):
+#   docker compose pull && docker compose up -d
+#
+# network_mode: host porque o MariaDB nativo escuta só em 127.0.0.1:3306.
+# O app também escuta só em 127.0.0.1 (porta APP_PORT), e o Nginx faz o HTTPS na frente.
+services:
+  biblioteca:
+    image: ghcr.io/viniciusingracio/biblio-ietrd:latest
+    container_name: biblioteca
+    restart: unless-stopped
+    network_mode: host
+    env_file: .env
+    environment:
+      PORT: ${APP_PORT:-3100}
+      HOSTNAME: 127.0.0.1
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

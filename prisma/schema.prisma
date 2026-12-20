@@ -1,0 +1,134 @@
+// Modelo de dados da Biblioteca do IETRD.
+// Um título (obra) tem vários exemplares (cópias físicas), cada um com código próprio (0123-1).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model Subject {
+  id         Int      @id @default(autoincrement())
+  name       String   @unique @db.VarChar(120)
+  rangeStart Int?
+  rangeEnd   Int?
+  location   String?  @db.VarChar(200)
+  titles     Title[]
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Title {
+  id           Int           @id @default(autoincrement())
+  number       Int           @unique
+  title        String        @db.VarChar(300)
+  author       String?       @db.VarChar(200)
+  subjectId    Int?
+  subject      Subject?      @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  isbn         String?       @db.VarChar(20)
+  location     String?       @db.VarChar(200)
+  coverUrl     String?       @db.VarChar(500)
+  synopsis     String?       @db.Text
+  searchText   String        @db.Text
+  copies       Copy[]
+  reservations Reservation[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([subjectId])
+}
+
+enum CopyStatus {
+  AVAILABLE
+  LOANED
+  RESERVED
+  REPAIR
+  LOST
+}
+
+model Copy {
+  id             Int           @id @default(autoincrement())
+  code           String        @unique @db.VarChar(20)
+  suffix         Int
+  titleId        Int
+  title          Title         @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  status         CopyStatus    @default(AVAILABLE)
+  note           String?       @db.VarChar(300)
+  labelPrintedAt DateTime?
+  loans          Loan[]
+  heldFor        Reservation[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([titleId, suffix])
+  @@index([status])
+}
+
+model Reader {
+  id           Int           @id @default(autoincrement())
+  cardNumber   Int           @unique
+  name         String        @db.VarChar(150)
+  phone        String?       @db.VarChar(30)
+  note         String?       @db.Text
+  active       Boolean       @default(true)
+  searchText   String        @db.Text
+  cardPrintedAt DateTime?
+  loans        Loan[]
+  reservations Reservation[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model Loan {
+  id             Int       @id @default(autoincrement())
+  copyId         Int
+  copy           Copy      @relation(fields: [copyId], references: [id], onDelete: Restrict)
+  readerId       Int
+  reader         Reader    @relation(fields: [readerId], references: [id], onDelete: Restrict)
+  loanedAt       DateTime  @default(now())
+  dueDate        DateTime  @db.Date
+  returnedAt     DateTime?
+  renewals       Int       @default(0)
+  createdBy      String?   @db.VarChar(60)
+  returnedBy     String?   @db.VarChar(60)
+  lastRemindedAt DateTime?
+
+  @@index([returnedAt, dueDate])
+  @@index([copyId, returnedAt])
+  @@index([readerId, returnedAt])
+}
+
+enum ReservationStatus {
+  WAITING
+  READY
+  FULFILLED
+  CANCELLED
+}
+
+model Reservation {
+  id        Int               @id @default(autoincrement())
+  titleId   Int
+  title     Title             @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  readerId  Int
+  reader    Reader            @relation(fields: [readerId], references: [id], onDelete: Cascade)
+  status    ReservationStatus @default(WAITING)
+  copyId    Int?
+  copy      Copy?             @relation(fields: [copyId], references: [id], onDelete: SetNull)
+  createdBy String?           @db.VarChar(60)
+  createdAt DateTime          @default(now())
+  readyAt   DateTime?
+  closedAt  DateTime?
+
+  @@index([titleId, status])
+  @@index([readerId, status])
+}
+
+// Configurações simples chave/valor (hash do PIN, versão do PIN, limites, textos).
+model Setting {
+  key       String   @id @db.VarChar(60)
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+}
