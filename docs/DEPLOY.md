@@ -4,6 +4,27 @@ O sistema roda em um container Docker, publicado só em `127.0.0.1:3100`. O Ngin
 
 Endereço: `https://biblio.viniciusingracio.tech`.
 
+## Antes de começar: o site que já roda na VPS
+
+A VPS já atende `crcrs.viniciusingracio.tech`. O deploy da biblioteca não altera nada dele:
+
+- **Nginx:** a biblioteca ganha um arquivo próprio (`sites-available/biblioteca`) com `server_name biblio.viniciusingracio.tech`. Nenhum arquivo existente é editado. Sempre `nginx -t` antes de `systemctl reload nginx` (reload, não restart: se a configuração tiver erro, o Nginx continua com a antiga).
+- **HTTPS:** `certbot --nginx -d biblio.viniciusingracio.tech` só mexe no bloco desse domínio. Não rode `certbot --nginx` sem `-d`.
+- **Banco:** banco `biblioteca` e usuário `biblioteca` novos, com permissão só nesse banco. Os bancos do outro site não são tocados, e o backup só exporta o banco da biblioteca.
+- **Porta:** o container escuta só em `127.0.0.1:3100`. Confira antes que ela está livre.
+- **Memória:** o container é limitado a 512 MB.
+
+Checagens rápidas antes do passo 1:
+
+```bash
+sudo ss -tlnp | grep ':3100 ' || echo "porta 3100 livre"
+ls /etc/nginx/sites-enabled/
+sudo grep -rn "biblio.viniciusingracio.tech" /etc/nginx/ || echo "nenhum site com esse nome ainda"
+sudo cp -a /etc/nginx /root/nginx-backup-$(date +%F)   # cópia de segurança da configuração atual
+```
+
+Se a porta 3100 estiver ocupada, troque `APP_PORT` no `.env` e o `proxy_pass` no arquivo do Nginx para outra porta livre.
+
 ## 1. DNS
 
 Crie um registro `A` do subdomínio `biblio.viniciusingracio.tech` apontando para o IP da VPS.
