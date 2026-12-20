@@ -2,11 +2,11 @@
 
 O sistema roda em um container Docker, publicado só em `127.0.0.1:3100`. O Nginx nativo faz o HTTPS na frente, e o banco é um banco dedicado no MariaDB 11.8 nativo, que escuta só em `127.0.0.1:3306`. Nada novo fica exposto na internet além do site.
 
-Os passos abaixo ainda **não foram executados**. Eles ficam para quando o subdomínio estiver escolhido.
+Endereço: `https://biblio.viniciusingracio.tech`.
 
 ## 1. DNS
 
-Crie um registro `A` do subdomínio (por exemplo `biblioteca.viniciusingracio.tech`) apontando para o IP da VPS.
+Crie um registro `A` do subdomínio `biblio.viniciusingracio.tech` apontando para o IP da VPS.
 
 ## 2. Banco e usuário dedicados
 
@@ -56,7 +56,7 @@ Na subida, o container aplica as migrações pendentes do banco sozinho.
 sudo cp nginx-biblioteca.conf /etc/nginx/sites-available/biblioteca   # ajuste server_name
 sudo ln -s /etc/nginx/sites-available/biblioteca /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d biblioteca.viniciusingracio.tech
+sudo certbot --nginx -d biblio.viniciusingracio.tech
 ```
 
 O certbot cria o bloco 443, o redirecionamento de http para https e a renovação automática.
