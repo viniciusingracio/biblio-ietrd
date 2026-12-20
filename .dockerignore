@@ -1,0 +1,10 @@
+node_modules
+.next
+.git
+.env
+.env.*
+src/generated
+tests
+docs
+*.md
+!README.md
