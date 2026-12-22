@@ -85,7 +85,7 @@ O certbot cria o bloco 443, o redirecionamento de http para https e a renovaçã
 ## 6. Backup diário
 
 ```bash
-sudo cp backup.sh /opt/biblioteca/backup.sh && sudo chmod 700 /opt/biblioteca/backup.sh
+sudo cp backup.sh /opt/biblioteca/backup.sh && sudo chmod 700 /opt/biblioteca/backup.sh   # usa bash
 # /opt/biblioteca/backup.cnf (chmod 600), separado do /root/.my.cnf dos outros sites:
 # [client]
 # user=biblioteca

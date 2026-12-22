@@ -1,11 +1,11 @@
-#!/bin/sh
+#!/bin/bash
 # Backup diário do banco da biblioteca: mysqldump compactado, guarda os últimos 30 dias.
 # Instale em /opt/biblioteca/backup.sh e agende (crontab -e do root):
 #   30 3 * * * /opt/biblioteca/backup.sh >> /var/log/biblioteca-backup.log 2>&1
 # As credenciais ficam em /opt/biblioteca/backup.cnf (seção [client], chmod 600), não neste arquivo.
 # Usamos um arquivo próprio para não mexer em /root/.my.cnf, que outros sites da VPS podem usar.
 # Para a cópia fora da VPS, configure BACKUP_REMOTE (rclone) ou copie a pasta por outro meio.
-set -eu
+set -euo pipefail
 
 DB="${BACKUP_DB:-biblioteca}"
 DIR="${BACKUP_DIR:-/var/backups/biblioteca}"
