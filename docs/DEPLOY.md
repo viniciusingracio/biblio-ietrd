@@ -86,10 +86,10 @@ O certbot cria o bloco 443, o redirecionamento de http para https e a renovaçã
 
 ```bash
 sudo cp backup.sh /opt/biblioteca/backup.sh && sudo chmod 700 /opt/biblioteca/backup.sh
-# /root/.my.cnf (chmod 600):
-# [mysqldump]
+# /opt/biblioteca/backup.cnf (chmod 600), separado do /root/.my.cnf dos outros sites:
+# [client]
 # user=biblioteca
-# password=uma-senha-forte
+# password=a-senha-do-banco
 # host=127.0.0.1
 sudo crontab -e
 # 30 3 * * * /opt/biblioteca/backup.sh >> /var/log/biblioteca-backup.log 2>&1
