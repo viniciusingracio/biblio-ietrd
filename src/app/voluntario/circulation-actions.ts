@@ -3,6 +3,7 @@
 import { requireVolunteer } from "@/lib/auth";
 import { searchReaders } from "@/lib/catalog";
 import { CirculationError, lendCopy, readerOverdueCount, returnCopy } from "@/lib/circulation";
+import { findCopies, type CopyChoice } from "@/lib/copy-search";
 import { db } from "@/lib/db";
 import { formatDay, todayLocal } from "@/lib/dates";
 import { reservationReadyLink } from "@/lib/messages";
@@ -74,15 +75,15 @@ export type CirculationResult =
   | { ok: true; code: string; title: string; message: string; whatsapp?: string | null; holdFor?: string }
   | { ok: false; message: string };
 
-function copyCodeFrom(text: string): string | null {
-  const scan = parseScan(text);
-  return scan?.kind === "copy" ? scan.code : null;
-}
+/** Nada foi registrado ainda: o voluntário precisa escolher o exemplar. */
+export type ChooseCopy = { ok: "choose"; message: string; choices: CopyChoice[] };
 
-export async function lendAction(text: string, readerId: number): Promise<CirculationResult> {
+export async function lendAction(text: string, readerId: number): Promise<CirculationResult | ChooseCopy> {
   const v = await requireVolunteer();
-  const code = copyCodeFrom(text);
-  if (!code) return { ok: false, message: `“${text}” não parece o código de um exemplar (ex.: 0123-1).` };
+  const found = await findCopies(text, "lend");
+  if (found.kind === "none") return { ok: false, message: found.message };
+  if (found.kind === "choices") return { ok: "choose", message: found.message, choices: found.choices };
+  const { code } = found;
   try {
     const loan = await lendCopy({ code, readerId, by: v.device });
     return {
@@ -97,10 +98,12 @@ export async function lendAction(text: string, readerId: number): Promise<Circul
   }
 }
 
-export async function returnAction(text: string): Promise<CirculationResult> {
+export async function returnAction(text: string): Promise<CirculationResult | ChooseCopy> {
   const v = await requireVolunteer();
-  const code = copyCodeFrom(text);
-  if (!code) return { ok: false, message: `“${text}” não parece o código de um exemplar (ex.: 0123-1).` };
+  const found = await findCopies(text, "return");
+  if (found.kind === "none") return { ok: false, message: found.message };
+  if (found.kind === "choices") return { ok: "choose", message: found.message, choices: found.choices };
+  const { code } = found;
   try {
     const { loan, copy, reservation } = await returnCopy({ code, by: v.device });
     const late = loan.dueDate < todayLocal();
@@ -125,4 +128,11 @@ export async function returnAction(text: string): Promise<CirculationResult> {
     if (e instanceof CirculationError) return { ok: false, message: e.message };
     throw e;
   }
+}
+
+/** Id da ficha do livro com exatamente esse número, para a tela Consultar. */
+export async function titleIdByNumberAction(number: number): Promise<number | null> {
+  await requireVolunteer();
+  const t = await db.title.findUnique({ where: { number }, select: { id: true } });
+  return t?.id ?? null;
 }

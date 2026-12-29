@@ -5,11 +5,11 @@ import type QrScannerType from "qr-scanner";
 
 /**
  * Lê QR codes pela câmera do celular, direto no navegador.
- * Também aceita o código digitado, para quando a câmera não ajudar.
+ * Também aceita texto digitado (código, número, título ou nome), para quando a câmera não ajudar.
  */
 export function Scanner({
   onCode,
-  placeholder = "Ou digite o código (ex.: 0123-1)",
+  placeholder = "Ou digite o número ou o título",
   busy = false,
 }: {
   onCode: (text: string) => void;
@@ -52,7 +52,7 @@ export function Scanner({
       } catch {
         if (!cancelled) {
           setCameraError(
-            "Não consegui abrir a câmera. Verifique a permissão do navegador (o site precisa estar em https) ou digite o código.",
+            "Não consegui abrir a câmera. Verifique a permissão do navegador (o site precisa estar em https) ou digite no campo abaixo.",
           );
           setCameraOn(false);
         }
@@ -108,7 +108,7 @@ export function Scanner({
           onChange={(e) => setTyped(e.target.value)}
           placeholder={placeholder}
           className="input"
-          autoCapitalize="characters"
+          autoCapitalize="none"
           autoComplete="off"
           enterKeyHint="go"
         />

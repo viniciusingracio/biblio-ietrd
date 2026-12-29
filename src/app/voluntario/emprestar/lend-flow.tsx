@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { CopyChoices } from "@/components/copy-choices";
 import { Scanner } from "@/components/scanner";
 import {
   findReaderAction,
   lendAction,
   readerSummaryAction,
+  type ChooseCopy,
   type CirculationResult,
   type ReaderSummary,
 } from "../circulation-actions";
@@ -16,6 +18,7 @@ export function LendFlow({ initialReader }: { initialReader: ReaderSummary | nul
   const [choices, setChoices] = useState<{ id: number; name: string; code: string }[]>([]);
   const [readerError, setReaderError] = useState<string | null>(null);
   const [results, setResults] = useState<CirculationResult[]>([]);
+  const [choose, setChoose] = useState<ChooseCopy | null>(null);
   const [pending, startTransition] = useTransition();
 
   function findReader(text: string) {
@@ -41,8 +44,13 @@ export function LendFlow({ initialReader }: { initialReader: ReaderSummary | nul
 
   function lend(text: string) {
     if (!reader) return;
+    setChoose(null);
     startTransition(async () => {
       const r = await lendAction(text, reader.id);
+      if (r.ok === "choose") {
+        setChoose(r);
+        return;
+      }
       setResults((prev) => [r, ...prev]);
       if (r.ok) {
         const fresh = await readerSummaryAction(reader.id);
@@ -54,6 +62,7 @@ export function LendFlow({ initialReader }: { initialReader: ReaderSummary | nul
   function reset() {
     setReader(null);
     setResults([]);
+    setChoose(null);
     setChoices([]);
     setReaderError(null);
   }
@@ -120,9 +129,10 @@ export function LendFlow({ initialReader }: { initialReader: ReaderSummary | nul
       </div>
 
       <p className="text-stone-600">
-        <strong>Passo 2:</strong> leia o QR de cada livro. Pode ler vários seguidos.
+        <strong>Passo 2:</strong> leia o QR de cada livro, ou digite o número ou parte do título. Pode registrar vários seguidos.
       </p>
       <Scanner onCode={lend} busy={pending} />
+      {choose && <CopyChoices data={choose} onPick={lend} onCancel={() => setChoose(null)} busy={pending} />}
 
       <ResultList results={results} />
 
