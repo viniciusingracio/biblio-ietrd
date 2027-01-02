@@ -1,0 +1,112 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: biblio
+  namespace: biblio
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 300
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0 # nunca menos de 2 pods prontos
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: biblio
+  template:
+    metadata:
+      labels:
+        app: biblio
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100 # usuário app da imagem
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: biblio
+          image: docker.io/library/biblio-ietrd # a versão vem do kustomization.yaml
+          imagePullPolicy: Never # imagem local, importada no k3s
+          # Substitui o entrypoint.sh: quem roda as migrações é o Job.
+          command: [node, server.js]
+          workingDir: /app
+          envFrom:
+            - configMapRef:
+                name: biblio-config
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: biblio-app, key: DATABASE_URL }
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef: { name: biblio-app, key: SESSION_SECRET }
+            - name: INITIAL_PIN
+              valueFrom:
+                secretKeyRef: { name: biblio-app, key: INITIAL_PIN }
+          ports:
+            - name: http
+              containerPort: 3100
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          # /entrar não consulta o banco (sem cookie); / consulta.
+          startupProbe:
+            httpGet: { path: /entrar, port: http }
+            periodSeconds: 2
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            # Ao encerrar (preStop), o pod se declara não pronto. Sem isso, o Traefik segue
+            # mandando para ele os navegadores com o cookie de afinidade, até dar erro 502.
+            exec:
+              command:
+                - sh
+                - -c
+                - "[ ! -f /tmp/encerrando ] && wget -q -T 4 -O /dev/null http://127.0.0.1:3100/"
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /entrar, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
+          lifecycle:
+            preStop:
+              exec: # até 10 s para a readiness falhar, mais folga para o Traefik reagir
+                command: [sh, -c, "touch /tmp/encerrando; sleep 20"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 160Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: biblio
+  namespace: biblio
+  annotations:
+    # Mantém cada navegador no mesmo pod. Durante uma atualização, evita que a página
+    # de uma versão peça arquivos (/_next/static) a um pod da outra.
+    traefik.ingress.kubernetes.io/service.sticky.cookie: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.name: biblio_pod
+    traefik.ingress.kubernetes.io/service.sticky.cookie.secure: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.httponly: "true"
+spec:
+  type: ClusterIP
+  selector:
+    app: biblio
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

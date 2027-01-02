@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: biblio
+resources:
+  - namespace.yaml
+  - mariadb.yaml
+  - app.yaml
+  - ingress.yaml
+# O nome do ConfigMap leva um hash: mudar um valor aqui reinicia os pods aos poucos.
+configMapGenerator:
+  - name: biblio-config
+    literals:
+      - HOSTNAME=0.0.0.0 # o Dockerfile usa 127.0.0.1, inacessível para o Service e as probes
+      - PORT=3100
+      - APP_URL=https://biblio.localhost
+      - LIBRARY_NAME=Biblioteca do IETRD (teste)
+images:
+  - name: docker.io/library/biblio-ietrd
+    newTag: v1 # alterado pelo implantar.sh
